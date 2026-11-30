@@ -1,3 +1,5 @@
+type OutputFormat = 'mp4' | 'mp3' | 'wav';
+
 type ConversionStatus = 'waiting' | 'converting' | 'done' | 'error' | 'cancelled';
 
 interface ConversionProgress {
@@ -28,7 +30,7 @@ interface Window {
     selectVideos(): Promise<string[]>;
     getPathForFile(file: File): string;
     selectOutputDir(): Promise<string | null>;
-    convertVideos(files: string[], outputDir: string, compress: boolean): Promise<ConvertSummary>;
+    convertVideos(files: string[], outputDir: string, compress: boolean, format?: OutputFormat): Promise<ConvertSummary>;
     cancelConversion(): Promise<void>;
     openFolder(folderPath: string): Promise<void>;
     onProgress(callback: (payload: ConversionProgress) => void): () => void;

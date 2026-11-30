@@ -11,8 +11,8 @@
     <header class="header">
       <div>
         <div class="eyebrow">Локальный конвертер</div>
-        <h1>Video → MP4</h1>
-        <p>MOV и AVI → MP4. Файлы остаются на вашем компьютере.</p>
+        <h1>Видео → MP4 / Аудио</h1>
+        <p>Видео → MP4, MP3 или WAV. Файлы остаются на вашем компьютере.</p>
       </div>
     </header>
 
@@ -24,13 +24,23 @@
 
       <div class="output-row">
         <div class="output-copy">
-          <span class="label">Папка для MP4</span>
+          <span class="label">Папка для результата</span>
           <div id="outputPath" class="path-text">Не выбрана</div>
         </div>
         <button id="outputButton" class="button button-secondary">Выбрать папку</button>
       </div>
 
-      <div class="compression-option">
+      <div class="format-option">
+        <label class="label" for="formatSelect">Формат результата</label>
+        <select id="formatSelect" aria-describedby="formatHint">
+          <option value="mp4">MP4 — видео</option>
+          <option value="mp3">MP3 — только звук</option>
+          <option value="wav">WAV — только звук</option>
+        </select>
+        <p id="formatHint">Сохранить видео в MP4.</p>
+      </div>
+
+      <div id="compressionOption" class="compression-option">
         <label class="compression-label">
           <input id="compressionToggle" type="checkbox" aria-describedby="compressionHint" />
           <span>Сжимать видео</span>
@@ -47,7 +57,7 @@
 
       <div id="emptyState" class="empty-state">
         <div class="empty-icon">▶</div>
-        <div>Перетащите сюда или добавьте любое количество файлов .mov или .avi</div>
+        <div>Перетащите сюда или добавьте видео MOV, AVI, MP4, MKV, WebM или M4V</div>
       </div>
       <div id="fileList" class="file-list"></div>
     </section>

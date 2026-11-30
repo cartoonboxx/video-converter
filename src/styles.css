@@ -180,3 +180,8 @@ h2 { font-size: 17px; margin: 0; }
   .footer-right { width: 100%; margin-left: 0; flex-direction: column; }
   .button-row { flex-wrap: wrap; }
 }
+
+[hidden] { display: none !important; }
+.format-option { margin-top: 16px; }
+.format-option select { font: inherit; color: #f4f6fb; background: #242833; border: 1px solid #3a404d; border-radius: 9px; padding: 9px 12px; width: 100%; }
+.format-option p { margin: 8px 0 0; color: #aab1bd; font-size: 13px; }

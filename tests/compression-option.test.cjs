@@ -4,8 +4,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
+for (const format of ['mp4', 'mp3', 'wav']) {
 for (const compress of [false, true]) {
-  test(`compression option ${compress} reaches the bridge and is locked during conversion`, async () => {
+  test(`${format} compression option ${compress} reaches the bridge and is locked during conversion`, async () => {
     const elements = new Map();
     function element() {
       return {
@@ -31,8 +32,8 @@ for (const compress of [false, true]) {
       onProgress() {},
       async selectVideos() { return ['/input.mov']; },
       async selectOutputDir() { return '/output'; },
-      convertVideos(files, outputDir, compression) {
-        requested = { files, outputDir, compression };
+      convertVideos(files, outputDir, compression, format) {
+        requested = { files, outputDir, compression, format };
         return new Promise(resolve => { finish = resolve; });
       }
     };
@@ -43,13 +44,17 @@ for (const compress of [false, true]) {
     await elements.get('#outputButton').handlers.click();
     const toggle = elements.get('#compressionToggle');
     toggle.checked = compress;
+    elements.get('#formatSelect').value = format;
     const conversion = elements.get('#convertButton').handlers.click();
     assert.equal(requested.compression, compress);
+    assert.equal(requested.format, format);
+    assert.equal(elements.get('#formatSelect').disabled, true);
     assert.equal(requested.outputDir, '/output');
     assert.equal(toggle.disabled, true);
     finish({ cancelled: false });
     await conversion;
-    assert.equal(toggle.disabled, false);
+    assert.equal(toggle.disabled, format !== 'mp4');
+    assert.equal(elements.get('#formatSelect').disabled, false);
     assert.equal(toggle.checked, compress);
 
     let bridge;
@@ -63,8 +68,11 @@ for (const compress of [false, true]) {
         };
       }
     });
-    await bridge.convertVideos(requested.files, requested.outputDir, requested.compression);
+    await bridge.convertVideos(requested.files, requested.outputDir, requested.compression, requested.format);
     assert.equal(payload.compress, compress);
+    assert.equal(payload.format, format);
     assert.equal(payload.outputDir, '/output');
   });
+}
+
 }

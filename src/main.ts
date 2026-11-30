@@ -11,6 +11,7 @@ interface ConvertRequest {
   files: string[];
   outputDir: string;
   compress?: boolean;
+  format?: OutputFormat;
 }
 
 interface ProgressEvent {
@@ -76,22 +77,23 @@ function secondsFromTimestamp(value: string): number {
 async function uniqueOutputPath(
   outputDir: string,
   inputPath: string,
-  reservedOutputPaths: Set<string>
+  reservedOutputPaths: Set<string>,
+  format: OutputFormat = 'mp4'
 ): Promise<string> {
   const base = path.basename(inputPath, path.extname(inputPath));
-  let candidate = path.join(outputDir, `${base}.mp4`);
+  let candidate = path.join(outputDir, `${base}.${format}`);
   let counter = 1;
 
   while (true) {
     if (reservedOutputPaths.has(candidate)) {
-      candidate = path.join(outputDir, `${base} (${counter}).mp4`);
+      candidate = path.join(outputDir, `${base} (${counter}).${format}`);
       counter += 1;
       continue;
     }
 
     try {
       await access(candidate);
-      candidate = path.join(outputDir, `${base} (${counter}).mp4`);
+      candidate = path.join(outputDir, `${base} (${counter}).${format}`);
       counter += 1;
     } catch {
       reservedOutputPaths.add(candidate);
@@ -116,7 +118,8 @@ function convertOne(
   outputPath: string,
   index: number,
   total: number,
-  compress = false
+  compress = false,
+  format: OutputFormat = 'mp4'
 ): Promise<void> {
   if (cancelRequested) return Promise.reject(new Error('CONVERSION_CANCELLED'));
 
@@ -128,6 +131,7 @@ function convertOne(
     const args = [
       '-hide_banner', '-nostdin', '-y',
       '-i', inputPath,
+      ...(format === 'mp4' ? [
       '-map', '0:v:0',
       '-map', compress ? '0:a:0?' : '0:a?',
       ...(compress ? [
@@ -140,6 +144,12 @@ function convertOne(
         '-c:a', 'aac', '-b:a', AUDIO_BITRATE,
       ] : ['-c', 'copy']),
       '-movflags', '+faststart',
+      ] : [
+        '-map', '0:a:0', '-vn',
+        ...(format === 'mp3'
+          ? ['-c:a', 'libmp3lame', '-b:a', '192k']
+          : ['-c:a', 'pcm_s16le']),
+      ]),
       outputPath
     ];
 
@@ -183,7 +193,10 @@ function convertOne(
       } else {
         const usefulMessage = errorOutput.split(/\r?\n/).filter(Boolean).slice(-8).join('\n');
         const incompatibleCodecs = /Could not find tag|not (?:currently )?supported in container|Could not write header/i.test(errorOutput);
-        reject(new Error(!compress && incompatibleCodecs
+        const missingAudio = format !== 'mp4' && /matches no streams|contains no stream/i.test(errorOutput);
+        reject(new Error(missingAudio
+          ? 'В этом видео нет аудиодорожки. Выберите видео со звуком.'
+          : format === 'mp4' && !compress && incompatibleCodecs
           ? 'Исходные кодеки несовместимы с MP4. Включите «Сжимать видео» и повторите конвертацию.'
           : usefulMessage || `FFmpeg exited with code ${code ?? 'unknown'}`));
       }
@@ -216,10 +229,10 @@ app.on('window-all-closed', () => {
 
 ipcMain.handle('select-videos', async () => {
   const result = await dialog.showOpenDialog({
-    title: 'Выберите MOV или AVI видео',
+    title: 'Выберите видео',
     properties: ['openFile', 'multiSelections'],
     filters: [
-      { name: 'Видео MOV / AVI', extensions: ['mov', 'avi'] },
+      { name: 'Видео', extensions: ['mov', 'avi', 'mp4', 'mkv', 'webm', 'm4v'] },
       { name: 'Все файлы', extensions: ['*'] }
     ]
   });
@@ -229,7 +242,7 @@ ipcMain.handle('select-videos', async () => {
 
 ipcMain.handle('select-output-dir', async () => {
   const result = await dialog.showOpenDialog({
-    title: 'Выберите папку для MP4',
+    title: 'Выберите папку для результата',
     properties: ['openDirectory', 'createDirectory']
   });
 
@@ -253,6 +266,10 @@ ipcMain.handle('cancel-conversion', () => {
 ipcMain.handle('convert-videos', async (_event, request: ConvertRequest) => {
   const { files, outputDir } = request;
   const compress = request.compress === true;
+  const format = request.format ?? 'mp4';
+  if (!['mp4', 'mp3', 'wav'].includes(format)) {
+    throw new Error('Неподдерживаемый формат результата.');
+  }
 
   if (!Array.isArray(files) || files.length === 0) {
     throw new Error('Не выбраны файлы для конвертации.');
@@ -274,8 +291,8 @@ ipcMain.handle('convert-videos', async (_event, request: ConvertRequest) => {
     const index = i + 1;
 
     const extension = path.extname(inputPath).toLowerCase();
-    if (extension !== '.mov' && extension !== '.avi') {
-      const error = 'Поддерживаются только .mov и .avi';
+    if (!['.mov', '.avi', '.mp4', '.mkv', '.webm', '.m4v'].includes(extension)) {
+      const error = 'Поддерживаются .mov, .avi, .mp4, .mkv, .webm и .m4v';
       results.push({ inputPath, ok: false, error });
       sendProgress({
         index,
@@ -289,7 +306,7 @@ ipcMain.handle('convert-videos', async (_event, request: ConvertRequest) => {
       continue;
     }
 
-    const outputPath = await uniqueOutputPath(outputDir, inputPath, reservedOutputPaths);
+    const outputPath = await uniqueOutputPath(outputDir, inputPath, reservedOutputPaths, format);
 
     sendProgress({
       index,
@@ -319,7 +336,7 @@ ipcMain.handle('convert-videos', async (_event, request: ConvertRequest) => {
     }
 
     try {
-      await convertOne(inputPath, outputPath, index, files.length, compress);
+      await convertOne(inputPath, outputPath, index, files.length, compress, format);
       results.push({ inputPath, outputPath, ok: true });
       sendProgress({
         index,

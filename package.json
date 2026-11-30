@@ -1,6 +1,6 @@
 {
   "name": "video-to-mp4-ts",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Simple desktop MOV/AVI to MP4 converter built with Electron and TypeScript",
   "main": "dist/main.js",
   "author": "",
@@ -46,7 +46,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },

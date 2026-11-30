@@ -16,6 +16,9 @@ let lastFailedCount = 0;
 const addButton = document.querySelector<HTMLButtonElement>('#addButton')!;
 const clearButton = document.querySelector<HTMLButtonElement>('#clearButton')!;
 const outputButton = document.querySelector<HTMLButtonElement>('#outputButton')!;
+const formatSelect = document.querySelector<HTMLSelectElement>('#formatSelect')!;
+const compressionOption = document.querySelector<HTMLDivElement>('#compressionOption')!;
+const formatHint = document.querySelector<HTMLParagraphElement>('#formatHint')!;
 const compressionToggle = document.querySelector<HTMLInputElement>('#compressionToggle')!;
 const convertButton = document.querySelector<HTMLButtonElement>('#convertButton')!;
 const cancelButton = document.querySelector<HTMLButtonElement>('#cancelButton')!;
@@ -39,7 +42,7 @@ function addFiles(files: string[]): void {
   }
 
   for (const filePath of files) {
-    if (!/\.(mov|avi)$/i.test(filePath)) continue;
+    if (!/\.(mov|avi|mp4|mkv|webm|m4v)$/i.test(filePath)) continue;
     if (!queue.has(filePath)) {
       queue.set(filePath, {
         path: filePath,
@@ -111,7 +114,16 @@ function render(): void {
   addButton.disabled = isConverting;
   clearButton.disabled = isConverting || items.length === 0;
   outputButton.disabled = isConverting;
-  compressionToggle.disabled = isConverting;
+  const format = formatSelect.value || 'mp4';
+  formatSelect.disabled = isConverting;
+  compressionOption.hidden = format !== 'mp4';
+  compressionToggle.disabled = isConverting || format !== 'mp4';
+  convertButton.textContent = `Конвертировать в ${format.toUpperCase()}`;
+  formatHint.textContent = format === 'mp3'
+    ? 'Первая аудиодорожка → MP3, 192 кбит/с.'
+    : format === 'wav'
+      ? 'Первая аудиодорожка → WAV, PCM 16 бит без сжатия. Файлы занимают больше места.'
+      : 'Сохранить видео в MP4.';
   cancelButton.hidden = !isConverting;
   convertButton.hidden = isConverting;
   openFolderButton.disabled = !outputDir;
@@ -137,6 +149,8 @@ function render(): void {
     summaryText.textContent = `${items.length} ${items.length === 1 ? 'файл' : 'файлов'} в очереди`;
   }
 }
+
+formatSelect.addEventListener('change', render);
 
 addButton.addEventListener('click', async () => {
   const files = await window.videoAPI.selectVideos();
@@ -189,7 +203,7 @@ convertButton.addEventListener('click', async () => {
   render();
 
   try {
-    const result = await window.videoAPI.convertVideos([...queue.keys()], outputDir, compressionToggle.checked);
+    const result = await window.videoAPI.convertVideos([...queue.keys()], outputDir, compressionToggle.checked, (formatSelect.value || 'mp4') as OutputFormat);
     if (result.cancelled) {
       for (const item of queue.values()) {
         if (item.status === 'waiting' || item.status === 'converting') {

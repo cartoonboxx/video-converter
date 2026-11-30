@@ -121,3 +121,34 @@ test('incompatible codecs produce an actionable error and no partial file in def
   assert.equal(retry.completed, 1);
   assertDecode(retry.results[0].outputPath, true);
 });
+
+for (const format of ['mp3', 'wav']) {
+  test(`${format} extracts audio from MP4 and preserves existing output files`, async (t) => {
+    const { input } = await fixture(t, 1, true, true);
+    const mp4 = path.join(path.dirname(input), 'input.mp4');
+    run(['-i', input, '-c', 'copy', mp4]);
+    const outputDir = path.join(path.dirname(input), 'audio');
+    await fsPromises.mkdir(outputDir);
+    const existing = path.join(outputDir, `input.${format}`);
+    await fsPromises.writeFile(existing, 'keep');
+    const converter = loadConverter();
+    const result = await converter.batch(null, { files: [mp4], outputDir, format, compress: true });
+    assert.equal(result.completed, 1);
+    assert.equal(await fsPromises.readFile(existing, 'utf8'), 'keep');
+    const output = result.results[0].outputPath;
+    assert.equal(path.basename(output), `input (1).${format}`);
+    const decoded = spawnSync(ffmpeg, ['-hide_banner', '-i', output, '-f', 'null', '-'], { encoding: 'utf8' });
+    assert.equal(decoded.status, 0, decoded.stderr);
+    assert.match(decoded.stderr, format === 'mp3' ? /Audio: mp3/ : /Audio: pcm_s16le/);
+    assert.doesNotMatch(decoded.stderr, /Video:/);
+  });
+
+  test(`${format} reports missing audio and cleans the failed output`, async (t) => {
+    const { input } = await fixture(t, 1, false);
+    const outputDir = path.join(path.dirname(input), 'silent');
+    const result = await loadConverter().batch(null, { files: [input], outputDir, format });
+    assert.equal(result.failed, 1);
+    assert.match(result.results[0].error, /нет аудиодорожки/);
+    assert.deepEqual(await fsPromises.readdir(outputDir), []);
+  });
+}
